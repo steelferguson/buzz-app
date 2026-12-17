@@ -174,13 +174,15 @@ export async function attentionSet(
   return { channel, ...settled, heads, count };
 }
 
-/** Whether two values are the same object. A zone's spelling is not part of
- * it: this build signs a zone as the time zone data spells it, so a write of
- * `US/Eastern` reads back as `America/New_York` and must not count as
- * another writer's edit, which would drop the object's local history. */
 const sameValue = (a: unknown, b: unknown) =>
-  JSON.stringify(canonical(withSpelledZone(a))) ===
-  JSON.stringify(canonical(withSpelledZone(b)));
+  JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+
+/** Whether two values differ only in how a zone is spelled. This build signs
+ * a zone as the time zone data spells it, so a write of `US/Eastern` reads
+ * back as `America/New_York`: that is not another writer's edit, which
+ * would drop the object's local history. */
+const respelled = (a: unknown, b: unknown) =>
+  sameValue(withSpelledZone(a), withSpelledZone(b));
 
 /** `record` showing `set` (Reading attention). Each changed object goes through
  * `setAttention`, so the runtime state rules are a local edit's; an object
@@ -197,6 +199,22 @@ export function mirrored(
   for (const [slug, object] of Object.entries(set.attention)) {
     const current = next.attention[slug];
     if (current && sameValue(current.value, object.value)) continue;
+    // The device takes the spelling that was signed, keeping its history and
+    // run state, so every build that opens this record agrees with the relay.
+    if (current && respelled(current.value, object.value)) {
+      next = {
+        ...next,
+        attention: {
+          ...next.attention,
+          [slug]: {
+            ...current,
+            value: object.value,
+            modifiedAt: object.modifiedAt,
+          },
+        },
+      };
+      continue;
+    }
     next = setAttention(next, slug, object.value, now);
     next = {
       ...next,

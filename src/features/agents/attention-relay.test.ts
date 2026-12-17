@@ -351,8 +351,14 @@ describe("the mirror", () => {
         },
       }),
     );
-    expect(next).toBe(base);
+    // The device takes the signed spelling, so an older build that compares
+    // strings literally sees no change either; history and run state stay.
+    expect(next.attention["watch/t"]?.value).toMatchObject({
+      enabled: false,
+      schedule: { time_zone: "America/New_York" },
+    });
     expect(next.attentionHistory?.["watch/t"]).toEqual({ lastWokeAt: 90 });
+    expect(next.timers?.["watch/t"]).toEqual(base.timers?.["watch/t"]);
   });
 
   it("applies a remote timer edit with the local edit rules", () => {

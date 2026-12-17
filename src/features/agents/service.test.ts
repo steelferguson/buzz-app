@@ -24236,11 +24236,15 @@ it("keeps a paused timer's history when its respelled write reads back", async (
     enabled: false,
     schedule: { time_zone: "America/New_York" },
   });
-  await settle();
-  // Reading it back is not another writer's edit: "Last woke" stays.
-  expect(f.service.find(bot)?.attention["watch/cal"]?.value).toMatchObject({
-    enabled: false,
-  });
+  // Reading it back is not another writer's edit: "Last woke" stays, and
+  // the device takes the signed spelling, so a Stable build opening the
+  // same profile sees no change and keeps history too.
+  await vi.waitFor(() =>
+    expect(f.service.find(bot)?.attention["watch/cal"]?.value).toMatchObject({
+      enabled: false,
+      schedule: { time_zone: "America/New_York" },
+    }),
+  );
   expect(f.service.find(bot)?.attentionHistory?.["watch/cal"]).toEqual({
     lastWokeAt: 50,
   });
