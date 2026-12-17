@@ -321,12 +321,12 @@ export async function checkedWrite(
       "Every write needs the expected_state of a show",
     );
   const was = record.attention[slug]?.value;
-  // A zone Stable stored locally stays editable; the agent cannot set a new
-  // one, and a new one is kept as the time zone data spells it, so the
-  // record the relay gets names it exactly.
+  // A zone Stable stored locally stays editable, even an offset; the agent
+  // cannot set a new one. Any name is kept as the time zone data spells it,
+  // so the record the relay gets names it exactly.
   const kept =
     timeZoneOf(input) !== undefined && timeZoneOf(input) === timeZoneOf(was);
-  const value = kept ? input : withSpelledZone(input);
+  const value = withSpelledZone(input);
   const problem =
     value &&
     (validateObject(slug, value) ?? (kept ? undefined : zoneProblem(value)));

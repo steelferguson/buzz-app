@@ -10,9 +10,8 @@ import {
   ATTENTION_SCHEMA_V2,
   attentionSchema,
   OBJECT_LIMIT,
-  timeZoneOf,
+  withSpelledZone,
   zoneProblem,
-  zoneSpellingProblem,
   type AttentionObject,
   type AttentionValue,
 } from "./attention";
@@ -283,21 +282,23 @@ export const addWritten = (
 export async function publishChanges(
   io: Readonly<{ send: RevisionSender; read: SnapshotRead }>,
   set: AttentionSet,
-  changes: readonly AttentionEdit[],
+  edits: readonly AttentionEdit[],
 ): Promise<Replaced> {
+  // A calendar timer's zone is signed as the time zone data spells it, so a
+  // strict reader runs it, even one another writer stored as `us/eastern`.
+  // The device record takes that spelling when it reads the write back.
+  const changes = edits.map((edit) =>
+    edit.value ? { ...edit, value: withSpelledZone(edit.value) } : edit,
+  );
   const replaced = new Map<
     string,
     { prior: string | undefined; head: string | undefined }
   >();
   // Every change is checked first, so a refused one leaves none published:
   // this build's reader skips a calendar timer whose zone is not an IANA
-  // name, and a strict reader one whose new zone is spelled any other way
-  // than the time zone data spells it.
+  // name, such as an offset.
   for (const { slug, value } of changes) {
-    const kept = timeZoneOf(value) === timeZoneOf(set.attention[slug]?.value);
-    const problem =
-      value &&
-      (zoneProblem(value) ?? (kept ? undefined : zoneSpellingProblem(value)));
+    const problem = value && zoneProblem(value);
     if (problem) throw new AttentionError("invalid", `${slug}: ${problem}`);
   }
   let current = set;

@@ -499,20 +499,50 @@ describe("one writer revision", () => {
       },
     ]);
     await expect(write).rejects.toThrow(/IANA time zone name/);
-    // Spelled other than the IANA database does, a strict reader skips it.
-    const alias = publishChanges(r.io, await r.set(), [
-      { slug: "interest/x", value: interest },
-      {
-        slug: "watch/cal",
-        value: {
-          ...timer,
-          interval_secs: undefined,
-          schedule: { time: "09:00", time_zone: "us/eastern" },
-        } as AttentionValue,
-      },
-    ]);
-    await expect(alias).rejects.toThrow(/spelled as the IANA database does/);
     expect(r.sent).toHaveLength(0);
+  });
+
+  it("signs a zone as the time zone data spells it, even one another writer stored", async () => {
+    const r = relay();
+    const loose = {
+      ...timer,
+      interval_secs: undefined,
+      schedule: { time: "09:00", time_zone: "us/eastern" },
+    } as AttentionValue;
+    // Another writer stored it spelled loosely; this build reads it.
+    const slug = "watch/cal";
+    const d = await attentionD(channel, slug);
+    r.heads.set(
+      await attentionD(channel, "interest/x"),
+      sign({
+        ...revision({
+          channel,
+          d: await attentionD(channel, "interest/x"),
+          slug: "interest/x",
+          op: "create",
+          value: interest,
+        }),
+      }),
+    );
+    r.heads.set(
+      d,
+      sign({
+        ...revision({ channel, d, slug, op: "create", value: interest }),
+        content: JSON.stringify({
+          schema: "agent-attention/v2",
+          slug,
+          value: loose,
+        }),
+      }),
+    );
+    const set = await r.set();
+    expect(set.attention[slug]).toBeDefined();
+    // A prompt edit keeps the zone, but the revision names it exactly.
+    await publishChanges(r.io, set, [
+      { slug, value: { ...loose, prompt: "Again" } as AttentionValue },
+    ]);
+    const signed = JSON.parse((r.sent.at(-1) as RelayEvent).content);
+    expect(signed.value.schedule.time_zone).toBe("America/New_York");
   });
 
   it("writes a calendar timer as v2 and every other value as v1", async () => {

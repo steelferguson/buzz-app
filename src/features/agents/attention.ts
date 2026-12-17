@@ -385,17 +385,6 @@ export function withSpelledZone<T>(value: T): T {
   return { ...timer, schedule: { ...timer.schedule, time_zone: spelled } };
 }
 
-/** Why a new zone in `value` is not spelled as the time zone data spells it,
- * or undefined: a strict reader skips a record whose zone is spelled any
- * other way, such as `us/eastern`. */
-export function zoneSpellingProblem(value: unknown): string | undefined {
-  const zone = timeZoneOf(value);
-  const spelled = zone === undefined ? undefined : spelledTimeZone(zone);
-  return spelled && spelled !== zone
-    ? `schedule.time_zone must be spelled as the IANA database does, such as ${spelled}: ${zone}`
-    : undefined;
-}
-
 /** Why `value`, a valid object, can't be stored on the relay or written by
  * an agent's tools: a calendar timer's `time_zone` must be an IANA name. */
 export function zoneProblem(value: unknown): string | undefined {
