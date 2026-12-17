@@ -318,6 +318,43 @@ describe("the mirror", () => {
     expect(next).toBe(base);
   });
 
+  it("keeps a timer's history when its own write reads back respelled", () => {
+    const loose = {
+      ...timer,
+      interval_secs: undefined,
+      schedule: { time: "09:00", time_zone: "US/Eastern" },
+    } as AttentionValue;
+    let base = setAttention(blank, "interest/x", interest, 100);
+    // The owner paused it here; the relay has it as this build signed it.
+    base = setAttention(
+      base,
+      "watch/t",
+      { ...loose, enabled: false } as AttentionValue,
+      100,
+    );
+    base = {
+      ...base,
+      attentionHistory: { "watch/t": { lastWokeAt: 90 } },
+    };
+    const next = mirrored(
+      base,
+      withSet({
+        "interest/x": base.attention["interest/x"] as never,
+        "watch/t": {
+          slug: "watch/t",
+          value: {
+            ...loose,
+            enabled: false,
+            schedule: { time: "09:00", time_zone: "America/New_York" },
+          } as AttentionValue,
+          modifiedAt: 900,
+        },
+      }),
+    );
+    expect(next).toBe(base);
+    expect(next.attentionHistory?.["watch/t"]).toEqual({ lastWokeAt: 90 });
+  });
+
   it("applies a remote timer edit with the local edit rules", () => {
     let base = setAttention(blank, "interest/x", interest, 100);
     base = setAttention(base, "watch/t", timer, 100);

@@ -24199,6 +24199,53 @@ it("saves an owner write after an unreadable record it did not touch was deleted
   expect(f.service.find(bot)?.skipped["interest/broken"]).toBeUndefined();
 });
 
+it("keeps a paused timer's history when its respelled write reads back", async () => {
+  const f = await relayAttentionSetup({ enabled: true });
+  await f.seed("interest/default", { type: "interest", instructions: "Hi." });
+  // Another writer stored the zone as US/Eastern, which this build reads.
+  await f.seed("watch/cal", {
+    type: "timer",
+    interest_id: "default",
+    prompt: "tick",
+    enabled: true,
+    schedule: { time: "09:00", time_zone: "US/Eastern" },
+    armed_at: 100,
+    max_occurrences: null,
+    expires_at: null,
+  });
+  await vi.waitFor(() =>
+    expect(f.service.find(bot)?.attention["watch/cal"]).toBeDefined(),
+  );
+  const records = (
+    f.service as unknown as { records: Record<string, AgentRecord> }
+  ).records;
+  const record = records[bot];
+  if (!record) throw new Error("fixture");
+  records[bot] = {
+    ...record,
+    attentionHistory: { "watch/cal": { lastWokeAt: 50 } },
+  };
+  const expected = f.service.find(bot)?.attention["watch/cal"];
+  if (!expected) throw new Error("fixture");
+  await f.service.save(bot, {
+    watchEnabled: { "watch/cal": { enabled: false, expected } },
+  });
+  // The pause is signed with the zone as the time zone data spells it.
+  const signed = JSON.parse(f.ownerWrites.at(-1)?.content ?? "{}");
+  expect(signed.value).toMatchObject({
+    enabled: false,
+    schedule: { time_zone: "America/New_York" },
+  });
+  await settle();
+  // Reading it back is not another writer's edit: "Last woke" stays.
+  expect(f.service.find(bot)?.attention["watch/cal"]?.value).toMatchObject({
+    enabled: false,
+  });
+  expect(f.service.find(bot)?.attentionHistory?.["watch/cal"]).toEqual({
+    lastWokeAt: 50,
+  });
+});
+
 it("runs nothing from a relay set dropped while it waited to be applied", async () => {
   const f = await relayAttentionSetup({ enabled: true });
   await f.seed("interest/default", { type: "interest", instructions: "Hi." });

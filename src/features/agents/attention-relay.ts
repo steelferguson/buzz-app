@@ -174,8 +174,13 @@ export async function attentionSet(
   return { channel, ...settled, heads, count };
 }
 
+/** Whether two values are the same object. A zone's spelling is not part of
+ * it: this build signs a zone as the time zone data spells it, so a write of
+ * `US/Eastern` reads back as `America/New_York` and must not count as
+ * another writer's edit, which would drop the object's local history. */
 const sameValue = (a: unknown, b: unknown) =>
-  JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+  JSON.stringify(canonical(withSpelledZone(a))) ===
+  JSON.stringify(canonical(withSpelledZone(b)));
 
 /** `record` showing `set` (Reading attention). Each changed object goes through
  * `setAttention`, so the runtime state rules are a local edit's; an object
