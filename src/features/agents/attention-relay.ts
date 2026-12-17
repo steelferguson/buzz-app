@@ -10,7 +10,9 @@ import {
   ATTENTION_SCHEMA_V2,
   attentionSchema,
   OBJECT_LIMIT,
+  timeZoneOf,
   zoneProblem,
+  zoneSpellingProblem,
   type AttentionObject,
   type AttentionValue,
 } from "./attention";
@@ -288,10 +290,14 @@ export async function publishChanges(
     { prior: string | undefined; head: string | undefined }
   >();
   // Every change is checked first, so a refused one leaves none published:
-  // this build's reader would skip a calendar timer whose zone is not an
-  // IANA name.
+  // this build's reader skips a calendar timer whose zone is not an IANA
+  // name, and a strict reader one whose new zone is spelled any other way
+  // than the time zone data spells it.
   for (const { slug, value } of changes) {
-    const problem = value && zoneProblem(value);
+    const kept = timeZoneOf(value) === timeZoneOf(set.attention[slug]?.value);
+    const problem =
+      value &&
+      (zoneProblem(value) ?? (kept ? undefined : zoneSpellingProblem(value)));
     if (problem) throw new AttentionError("invalid", `${slug}: ${problem}`);
   }
   let current = set;

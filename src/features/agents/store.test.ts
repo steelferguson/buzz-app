@@ -237,6 +237,19 @@ it("treats a schedule's days as a set when deciding it changed", () => {
   expect(
     setAttention(dailyArmed, "watch/t", all, later).timers?.["watch/t"],
   ).toEqual(dailyArmed.timers?.["watch/t"]);
+  // Another spelling of the same zone is no change either.
+  const loose = {
+    ...timer,
+    schedule: { ...timer.schedule, time_zone: "us/eastern" },
+  } as const;
+  const looseArmed = setAttention(record, "watch/t", loose, 0);
+  const named = {
+    ...timer,
+    schedule: { ...timer.schedule, time_zone: "America/New_York" },
+  } as const;
+  expect(
+    setAttention(looseArmed, "watch/t", named, later).timers?.["watch/t"],
+  ).toEqual(looseArmed.timers?.["watch/t"]);
   // A new time is a change: the next run moves after now.
   expect(
     setAttention(

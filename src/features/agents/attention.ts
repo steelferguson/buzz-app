@@ -12,6 +12,7 @@ import {
   nextCalendarOccurrence,
   validTime,
   ianaTimeZone,
+  spelledTimeZone,
   validTimeZone,
   WEEKDAYS,
 } from "./calendar";
@@ -362,16 +363,44 @@ function calendarSchedule(value: unknown) {
     fail(`schedule.days must be distinct days from ${WEEKDAYS.join(", ")}`);
 }
 
-/** Why `value`, a valid object, can't be stored on the relay or written by
- * an agent's tools: a calendar timer's `time_zone` must be an IANA name. */
-export function zoneProblem(value: unknown): string | undefined {
+/** A calendar timer's `time_zone`, or undefined. */
+export function timeZoneOf(value: unknown): string | undefined {
   const schedule = isObject(value)
     ? (value as { schedule?: unknown }).schedule
     : undefined;
   const zone = isObject(schedule)
     ? (schedule as { time_zone?: unknown }).time_zone
     : undefined;
-  return typeof zone === "string" && !ianaTimeZone(zone)
+  return typeof zone === "string" ? zone : undefined;
+}
+
+/** `value` with a calendar timer's zone spelled as the time zone data spells
+ * it, so a record that carries it names an IANA zone exactly (NIP-AP). Any
+ * other value, or a zone the data does not know, is returned as it is. */
+export function withSpelledZone<T>(value: T): T {
+  const zone = timeZoneOf(value);
+  const spelled = zone === undefined ? undefined : spelledTimeZone(zone);
+  if (!spelled || spelled === zone) return value;
+  const timer = value as T & { schedule: object };
+  return { ...timer, schedule: { ...timer.schedule, time_zone: spelled } };
+}
+
+/** Why a new zone in `value` is not spelled as the time zone data spells it,
+ * or undefined: a strict reader skips a record whose zone is spelled any
+ * other way, such as `us/eastern`. */
+export function zoneSpellingProblem(value: unknown): string | undefined {
+  const zone = timeZoneOf(value);
+  const spelled = zone === undefined ? undefined : spelledTimeZone(zone);
+  return spelled && spelled !== zone
+    ? `schedule.time_zone must be spelled as the IANA database does, such as ${spelled}: ${zone}`
+    : undefined;
+}
+
+/** Why `value`, a valid object, can't be stored on the relay or written by
+ * an agent's tools: a calendar timer's `time_zone` must be an IANA name. */
+export function zoneProblem(value: unknown): string | undefined {
+  const zone = timeZoneOf(value);
+  return zone !== undefined && !ianaTimeZone(zone)
     ? `schedule.time_zone must be an IANA time zone name, such as Australia/Hobart: ${zone}`
     : undefined;
 }

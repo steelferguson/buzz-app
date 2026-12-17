@@ -366,12 +366,28 @@ describe("calendar time zones from an agent's tools", () => {
     expect(paused.attention["watch/cal"]?.value).toMatchObject({
       enabled: false,
     });
-    await expect(
-      write(stored, "watch/cal", scheduled("america/new_york")),
-    ).rejects.toThrow(/IANA time zone name/);
-    const named = await write(stored, "watch/cal", scheduled("Asia/Kolkata"));
+    // A new zone is kept as the time zone data spells it.
+    const cased = await write(
+      stored,
+      "watch/cal",
+      scheduled("america/new_york"),
+    );
+    expect(cased.attention["watch/cal"]?.value).toMatchObject({
+      schedule: { time_zone: "America/New_York" },
+    });
+    const named = await write(
+      stored,
+      "watch/cal",
+      scheduled("Australia/Hobart"),
+    );
     expect(named.attention["watch/cal"]?.value).toMatchObject({
-      schedule: { time_zone: "Asia/Kolkata" },
+      schedule: { time_zone: "Australia/Hobart" },
+    });
+    // A miscased link names a zone, but not as the IANA database spells it,
+    // so a strict reader would skip it: it is kept as the data spells it.
+    const alias = await write(record(), "watch/cal", scheduled("us/eastern"));
+    expect(alias.attention["watch/cal"]?.value).toMatchObject({
+      schedule: { time_zone: "America/New_York" },
     });
   });
 });

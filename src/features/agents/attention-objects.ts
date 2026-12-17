@@ -12,6 +12,8 @@ import {
   timerState,
   validateObject,
   watchSlug,
+  timeZoneOf,
+  withSpelledZone,
   zoneProblem,
   type AttentionValue,
   type EventWatch,
@@ -307,7 +309,7 @@ export type WriteOptions = Readonly<{
 export async function checkedWrite(
   record: AgentRecord,
   slug: string,
-  value: AttentionValue | null,
+  input: AttentionValue | null,
   { expected, interest, rearm, move }: WriteOptions,
   now: number,
 ): Promise<AgentRecord> {
@@ -319,15 +321,15 @@ export async function checkedWrite(
       "Every write needs the expected_state of a show",
     );
   const was = record.attention[slug]?.value;
-  // A zone Stable stored locally stays editable; the agent cannot set a new one.
-  const zone = (v: unknown) =>
-    (v as TimerWatch | undefined)?.schedule?.time_zone;
+  // A zone Stable stored locally stays editable; the agent cannot set a new
+  // one, and a new one is kept as the time zone data spells it, so the
+  // record the relay gets names it exactly.
+  const kept =
+    timeZoneOf(input) !== undefined && timeZoneOf(input) === timeZoneOf(was);
+  const value = kept ? input : withSpelledZone(input);
   const problem =
     value &&
-    (validateObject(slug, value) ??
-      (zone(value) !== undefined && zone(value) === zone(was)
-        ? undefined
-        : zoneProblem(value)));
+    (validateObject(slug, value) ?? (kept ? undefined : zoneProblem(value)));
   if (problem) throw new AttentionError("invalid", problem);
   // An interval the owner set stays editable; the agent cannot set a new one.
   if (

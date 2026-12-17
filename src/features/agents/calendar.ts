@@ -87,6 +87,17 @@ export function ianaTimeZone(timeZone: string) {
     resolved === timeZone || resolved.toLowerCase() !== timeZone.toLowerCase()
   );
 }
+/** The zone `timeZone` names, spelled as this engine's time zone data
+ * spells it, which is always an IANA name or link; undefined for an offset or
+ * an unknown zone. It can be another name for the same zone
+ * (`us/eastern` gives `America/New_York`), and it is not always the
+ * canonical one: some engines' data gives `Asia/Calcutta` for `Asia/Kolkata`.
+ * Both are valid NIP-AP spellings; only bundled tzdata could pick the
+ * canonical name every time. */
+export function spelledTimeZone(timeZone: string) {
+  if (/^[+-]/.test(timeZone) || !validTimeZone(timeZone)) return undefined;
+  return format(timeZone).resolvedOptions().timeZone;
+}
 export const validTime = (time: string) => TIME.test(time);
 
 /** The first occurrence strictly after `after` (Unix seconds). */
@@ -115,7 +126,8 @@ export function nextCalendarOccurrence(
 }
 
 /** Whether two schedules name the same times: `days` is a set, and absent
- * means every day, so a writer's order or spelling of it changes nothing. */
+ * means every day, so a writer's order or spelling of it changes nothing;
+ * two spellings of one zone (`us/eastern`, `America/New_York`) are one zone. */
 export const sameSchedule = (
   a: CalendarSchedule | undefined,
   b: CalendarSchedule | undefined,
@@ -124,8 +136,9 @@ export const sameSchedule = (
   (!!a &&
     !!b &&
     a.time === b.time &&
-    a.time_zone === b.time_zone &&
+    zoneKey(a.time_zone) === zoneKey(b.time_zone) &&
     runsOn(a) === runsOn(b));
+const zoneKey = (zone: string) => spelledTimeZone(zone) ?? zone;
 const runsOn = (schedule: CalendarSchedule) =>
   WEEKDAYS.filter(
     (day) => !schedule.days || schedule.days.includes(day),
